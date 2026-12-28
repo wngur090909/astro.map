@@ -76,10 +76,11 @@ html.hide #cmp{top:calc(env(safe-area-inset-top,0px) + 62px)}
 html.fopen:not(.hide) #fav{display:block}#fav .f{display:flex;gap:6px;margin-top:6px}#fav .f button:first-child{flex:1;text-align:left}
 #favb{display:block;margin-top:6px;min-height:0;padding:3px 8px;font-size:12px}
 @media(max-width:620px){html.fopen #info{visibility:hidden}#info{bottom:calc(var(--bb,64px) + 6px);max-height:max(120px,calc(100% - var(--tb,86px) - var(--bb,64px) - 18px));overflow-y:auto;z-index:3}}
+#dt{min-width:236px}
 </style></head><body>
 <canvas id="sky"></canvas>
 <div class="bar" id="top">
-<input id="dt" type="datetime-local" step="1" aria-label="날짜와 시각">
+<input id="dt" type="datetime-local" step="1" aria-label="날짜와 시각"><span id="secs" style="min-width:3em;font-variant-numeric:tabular-nums"></span>
 <select id="sp" aria-label="시간 속도"><option value="0">정지</option><option value="1" selected>실시간</option><option value="60">60배</option><option value="300">5분/초</option><option value="900">15분/초</option><option value="1800">30분/초</option><option value="3600">1시간/초</option><option value="86400">1일/초</option></select>
 <button id="ld">CSV 불러오기</button><input type="file" id="fi" accept=".csv,text/csv" multiple hidden>
 <button id="now">지금</button>
@@ -172,7 +173,7 @@ const kk=2/(1+zc),px=sx0+kk*(PM[0]*X+PM[1]*Y+PM[2]*Z)*sc,py=sy0-kk*(PM[3]*X+PM[4
 const mg=MG[i];
 if(mg>=mth){const bx=px*dpr2|0,by=py*dpr2|0;if(bx>=0&&bx<BWd&&by>=0&&by<BHd){const q=SCI[i]*3,o4=(by*BWd+bx)*4,al=mg>lim-.9?Math.max(0,(lim-mg)/.9)*255:255;if(al>stB[o4+3]){stB[o4]=CT[q];stB[o4+1]=CT[q+1];stB[o4+2]=CT[q+2];stB[o4+3]=al}anyTiny=true}
 if(hk-mg>.3)HIT.push([px,py,'star',D.s[i]]);continue}
-const s=D.s[i],r=Math.min(9,Math.max(.6,(mq+.6-mg)*zk))*(ALL?.25:1),a=Math.min(1,Math.max(0,(lim-mg)/.9));
+const s=D.s[i],r=Math.min(9,Math.max(.6,(mq+.6-mg)*zk))*(ALL?1/6:1),a=Math.min(1,Math.max(0,(lim-mg)/.9));
 cx.globalAlpha=a;cx.fillStyle=col(s[3]);
 if(mg<2){const gr=cx.createRadialGradient(px,py,0,px,py,r*4);gr.addColorStop(0,'rgba(200,220,255,.35)');gr.addColorStop(1,'rgba(200,220,255,0)');cx.fillStyle=gr;cx.beginPath();cx.arc(px,py,r*4,0,7);cx.fill();cx.fillStyle=col(s[3])}
 cx.beginPath();cx.arc(px,py,r,0,7);cx.fill();cx.globalAlpha=1;
@@ -574,6 +575,7 @@ timer=setTimeout(()=>{if(!got){stop();alert('방향 센서 값이 들어오지 �
 $('cmp').onclick=()=>on?stop():start();
 let last;(function spin(){if(az0!==last){last=az0;$('cmr').setAttribute('transform','rotate('+(-az0)+')'),$('cmr').querySelectorAll('text').forEach(t=>t.setAttribute('transform',`rotate(${az0} ${t.getAttribute('x')||0} ${t.getAttribute('y')||0})`))}requestAnimationFrame(spin)})();
 render();
+(function tick(){const x=String(new Date(t).getSeconds()).padStart(2,'0')+'초';if($('secs').textContent!==x)$('secs').textContent=x;requestAnimationFrame(tick)})();
 })();
 </script>
 </body></html>
