@@ -147,8 +147,9 @@ const sa=Math.sin(d)*Math.sin(p)+Math.cos(d)*Math.cos(p)*Math.cos(H_);
 const al=Math.asin(sa);
 const az=Math.atan2(Math.sin(H_),Math.cos(H_)*Math.sin(p)-Math.tan(d)*Math.cos(p))+Math.PI;
 return[az,al]}
-let cf,cr,cu;
-function cam(){const a=az0*R,e=alt0*R;cf=[Math.cos(e)*Math.sin(a),Math.cos(e)*Math.cos(a),Math.sin(e)];cr=[Math.cos(a),-Math.sin(a),0];cu=[-Math.sin(e)*Math.sin(a),-Math.sin(e)*Math.cos(a),Math.cos(e)]}
+let cf,cr,cu,rol=0;
+function cam(){const a=az0*R,e=alt0*R;cf=[Math.cos(e)*Math.sin(a),Math.cos(e)*Math.cos(a),Math.sin(e)];cr=[Math.cos(a),-Math.sin(a),0];cu=[-Math.sin(e)*Math.sin(a),-Math.sin(e)*Math.cos(a),Math.cos(e)];
+if(rol){const c=Math.cos(rol),n=Math.sin(rol),r0=cr,u0=cu;cr=r0.map((x,i)=>x*c+u0[i]*n);cu=u0.map((x,i)=>x*c-r0[i]*n)}}
 let sc=1;
 function proj(az,al){const x=Math.cos(al)*Math.sin(az),y=Math.cos(al)*Math.cos(az),z=Math.sin(al);
 const Z=x*cf[0]+y*cf[1]+z*cf[2];if(Z<-.85)return null;
@@ -242,7 +243,7 @@ if(a>-1){const hh=Math.exp(-(d/.1)*(d/.1))*.6;R_+=(255-R_)*hh;G_+=(244-G_)*hh;B_
 dat[q++]=R_;dat[q++]=G_;dat[q++]=B_;dat[q++]=255}
 skyX.putImageData(skyI,0,0);cx.imageSmoothingEnabled=true;cx.drawImage(skyC,0,0,W,H)}
 function groundFill(){const s=Math.sin(HDIP*R),cf2=cf[2],cu2=cu[2],A=s-cf2,B=4*cu2;{const dk=1-SKYV;cx.fillStyle='rgba('+(7+31*dk|0)+','+(10+40*dk|0)+','+(9+25*dk|0)+',.84)'}
-for(let x=0;x<W;x+=2){const sx=(x+1-W/2)/sc,C=A*sx*sx+4*(cf2+s),pts=[0,H],rs=[];
+for(let x=0;x<W;x+=2){const sx=(x+1-W/2)/sc,C=A*sx*sx+4*cr[2]*sx+4*(cf2+s),pts=[0,H],rs=[];
 if(Math.abs(A)>1e-9){const Dc=B*B-4*A*C;if(Dc>=0){const sq=Math.sqrt(Dc);rs.push((-B-sq)/(2*A),(-B+sq)/(2*A))}}else if(Math.abs(B)>1e-9)rs.push(-C/B);
 for(const r of rs){const y=H/2-r*sc;if(y>0&&y<H)pts.push(y)}
 pts.sort((a,b)=>a-b);
@@ -553,7 +554,7 @@ if(b.dataset.del!=null){const f=F.splice(+b.dataset.del,1)[0];save();render();re
 const f=F[+b.dataset.go],o=find(f);if(!o){b.textContent=f.n+' (현재 데이터에 없음)';return}
 open(false);stop();if(f.k=='s'){goStar(o);return}
 show('dso',o);const h=hor(o[0],o[1]);az0=h[0]/R;alt0=Math.max(-90,Math.min(90,h[1]/R));fovT=o[3]=='Su'||o[3]=='Mo'?8:o[3]=='P'?15:Math.max(4,Math.min(40,(o[6]||2)/60*4))};
-let on=false,got=false,off=null,v=null,timer;
+let on=false,got=false,off=null,v=null,rv=null,timer;
 const D2R=Math.PI/180;
 function sense(e){
 if(!on||e.alpha==null||e.beta==null)return;
@@ -563,15 +564,22 @@ if(ios&&(off===null||Math.abs(e.beta)<60&&Math.abs(e.gamma)<45))off=360-e.webkit
 const a=(e.alpha+(ios?off:0))*D2R,b=e.beta*D2R,g=e.gamma*D2R;
 const n=[-Math.cos(a)*Math.sin(g)-Math.sin(a)*Math.sin(b)*Math.cos(g),-Math.sin(a)*Math.sin(g)+Math.cos(a)*Math.sin(b)*Math.cos(g),-Math.cos(b)*Math.cos(g)];
 v=v?v.map((x,i)=>x+(n[i]-x)*.2):n;got=true;
+const q=((screen.orientation?screen.orientation.angle:window.orientation)||0)*D2R,
+X=[Math.cos(a)*Math.cos(g)-Math.sin(a)*Math.sin(b)*Math.sin(g),Math.sin(a)*Math.cos(g)+Math.cos(a)*Math.sin(b)*Math.sin(g),-Math.cos(b)*Math.sin(g)],
+Y=[-Math.sin(a)*Math.cos(b),Math.cos(a)*Math.cos(b),Math.sin(b)],
+rt=X.map((x,i)=>x*Math.cos(q)-Y[i]*Math.sin(q));
+rv=rv?rv.map((x,i)=>x+(rt[i]-x)*.2):rt;
 az0=(Math.atan2(v[0],v[1])/D2R+360)%360;
-alt0=Math.asin(Math.max(-1,Math.min(1,v[2]/Math.hypot(...v))))/D2R}
-function stop(){on=false;clearTimeout(timer);$('cmp').classList.remove('on');
+alt0=Math.asin(Math.max(-1,Math.min(1,v[2]/Math.hypot(...v))))/D2R;
+const A=az0*D2R,h=alt0*D2R;
+rol=Math.atan2(-rv[0]*Math.sin(h)*Math.sin(A)-rv[1]*Math.sin(h)*Math.cos(A)+rv[2]*Math.cos(h),rv[0]*Math.cos(A)-rv[1]*Math.sin(A))}
+function stop(){on=false;rol=0;clearTimeout(timer);$('cmp').classList.remove('on');
 removeEventListener('deviceorientationabsolute',sense);removeEventListener('deviceorientation',sense)}
 async function start(){
 const E=window.DeviceOrientationEvent;
 if(!E){alert('이 기기에서는 방향 센서를 사용할 수 없어요.');return}
 if(E.requestPermission){try{if(await E.requestPermission()!='granted'){alert('동작 및 방향 접근을 허용해 주세요.');return}}catch(x){alert('방향 센서 권한을 요청하지 못했어요. https 주소에서 열어 주세요.');return}}
-on=true;got=false;off=null;v=null;$('cmp').classList.add('on');
+on=true;got=false;off=null;v=null;rv=null;$('cmp').classList.add('on');
 addEventListener('deviceorientationabsolute',sense);addEventListener('deviceorientation',sense);
 timer=setTimeout(()=>{if(!got){stop();alert('방향 센서 값이 들어오지 않아요. 휴대폰에서 https 주소로 열어 주세요.')}},2000)}
 $('cmp').onclick=()=>on?stop():start();
