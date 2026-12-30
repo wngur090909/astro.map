@@ -92,7 +92,7 @@ html.fopen:not(.hide) #fav{display:block}#fav .f{display:flex;gap:6px;margin-top
 <select id="sp" aria-label="시간 속도"><option value="0">정지</option><option value="1" selected>실시간</option><option value="60">60배</option><option value="300">5분/초</option><option value="900">15분/초</option><option value="1800">30분/초</option><option value="3600">1시간/초</option><option value="86400">1일/초</option></select>
 <button id="ld">CSV 불러오기</button><input type="file" id="fi" accept=".csv,text/csv" multiple hidden>
 <button id="now">지금</button>
-<button id="arb">📷 카메라</button>
+<button id="arb">카메라</button>
 <label>위도<input class="n" id="lat" type="number" step="0.01" value="37.66"></label>
 <label>경도<input class="n" id="lon" type="number" step="0.01" value="126.83"></label>
 <label>높이<input class="n" id="el" type="number" step="1" min="0" value="2">m</label>
@@ -601,13 +601,13 @@ timer=setTimeout(()=>{if(!got){stop();alert('방향 센서 값이 들어오지 �
 $('cmp').onclick=()=>on?stop():start();
 const vid=$('cam');let stream=null,busy=false;
 function arFov(){if(!arOn||!vid.videoWidth)return;const k=Math.max(W/vid.videoWidth,H/vid.videoHeight),f=Math.max(vid.videoWidth,vid.videoHeight)*k/2/Math.tan(33.5*R);fov=fovT=4*Math.atan(H/4/f)/R}
-function arOff(){arOn=false;if(stream)stream.getTracks().forEach(x=>x.stop());stream=null;vid.srcObject=null;vid.hidden=true;$('arb').textContent='📷 카메라';stop();fov=fovT=90}
+function arOff(){arOn=false;if(stream)stream.getTracks().forEach(x=>x.stop());stream=null;vid.srcObject=null;vid.hidden=true;$('arb').textContent='카메라';stop();fov=fovT=90}
 vid.onloadedmetadata=vid.onresize=arFov;addEventListener('resize',()=>setTimeout(arFov,300));
 $('arb').onclick=async()=>{if(busy)return;if(arOn){arOff();return}
 if(!navigator.mediaDevices){alert('이 브라우저에서는 카메라를 사용할 수 없어요. https 주소에서 열어 주세요.');return}
 busy=true;const sensor=on?null:start();
 try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});await sensor;
-if(!on){stream.getTracks().forEach(x=>x.stop());stream=null}else{vid.srcObject=stream;vid.hidden=false;arOn=true;$('arb').textContent='📷 끄기';await vid.play();arFov()}}
+if(!on){stream.getTracks().forEach(x=>x.stop());stream=null}else{vid.srcObject=stream;vid.hidden=false;arOn=true;$('arb').textContent='끄기';await vid.play();arFov()}}
 catch(x){arOff();alert('카메라를 열지 못했어요. 카메라 권한을 허용했는지 확인해 주세요.')}busy=false};
 let last;(function spin(){if(az0!==last){last=az0;$('cmr').setAttribute('transform','rotate('+(-az0)+')'),$('cmr').querySelectorAll('text').forEach(t=>t.setAttribute('transform',`rotate(${az0} ${t.getAttribute('x')||0} ${t.getAttribute('y')||0})`))}requestAnimationFrame(spin)})();
 render();
