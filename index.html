@@ -85,12 +85,14 @@ html.fopen:not(.hide) #fav{display:block}#fav .f{display:flex;gap:6px;margin-top
 #top #scope{position:static;flex:1 1 100%;width:auto;min-width:0;background:none;backdrop-filter:none;max-height:35vh;overflow-y:auto}
 @media(min-width:621px){html.fopen #info{left:10px;right:auto;top:calc(var(--tb,86px) + 44px);bottom:auto;max-height:max(120px,calc(100% - var(--tb,86px) - var(--bb,64px) - 50px));overflow-y:auto;z-index:4}}
 </style></head><body>
+<video id="cam" playsinline muted autoplay hidden style="position:fixed;inset:0;width:100%;height:100%;object-fit:cover"></video>
 <canvas id="sky"></canvas>
 <div class="bar" id="top">
 <input id="dt" type="datetime-local" step="1" aria-label="날짜와 시각"><input id="dd" type="date" aria-label="날짜"><input id="tm" type="text" inputmode="numeric" maxlength="8" placeholder="시:분:초" aria-label="시각 (시:분:초)">
 <select id="sp" aria-label="시간 속도"><option value="0">정지</option><option value="1" selected>실시간</option><option value="60">60배</option><option value="300">5분/초</option><option value="900">15분/초</option><option value="1800">30분/초</option><option value="3600">1시간/초</option><option value="86400">1일/초</option></select>
 <button id="ld">CSV 불러오기</button><input type="file" id="fi" accept=".csv,text/csv" multiple hidden>
 <button id="now">지금</button>
+<button id="arb">📷 카메라</button>
 <label>위도<input class="n" id="lat" type="number" step="0.01" value="37.66"></label>
 <label>경도<input class="n" id="lon" type="number" step="0.01" value="126.83"></label>
 <label>높이<input class="n" id="el" type="number" step="1" min="0" value="2">m</label>
@@ -141,7 +143,7 @@ const D={"s":[[0.269,-48.81,5.71,0.91],[0.334,-50.337,5.53,1.61],[0.399,-77.066,
 const TY={g:'은하',o:'산개성단',c:'구상성단',p:'행성상성운',n:'성운',s:'초신성 잔해',t:'별',d:'이중성',a:'성협',v:'신성',x:'존재하지 않음',z:'기타',P:'행성',Su:'태양',Mo:'달'};
 const cv=document.getElementById('sky'),cx=cv.getContext('2d');
 const $=i=>document.getElementById(i),R=Math.PI/180;
-let W,H,dpr,az0=180,alt0=35,fov=90,fovT=90,t=Date.now(),sel=null,last=performance.now();
+let arOn=false,W,H,dpr,az0=180,alt0=35,fov=90,fovT=90,t=Date.now(),sel=null,last=performance.now();
 const loc={lat:37.66,lon:126.83};
 function size(){dpr=devicePixelRatio||1;W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0)}
 addEventListener('resize',size);size();
@@ -168,7 +170,7 @@ return`rgb(255,${220-(c-.8)*120|0},${125-(c-.8)*70|0})`}
 const HIT=[];
 function draw(){
 sc=(H/2)/(2*Math.tan(fov*R/4));cam();lst=(gmst(t)+loc.lon)%360;HIT.length=0;
-drawSky();
+drawSky();if(arOn){cx.clearRect(0,0,W,H);SKYV=1}
 if($('cE').checked)grid();
 if($('cL').checked){cx.strokeStyle='rgba(95,179,196,'+(.45*(.25+.75*SKYV)).toFixed(3)+')';cx.lineWidth=1;cx.beginPath();
 for(const c of D.l)for(const s of c){let pv=null;for(const q of s){const p=P(q[0],q[1]);
@@ -262,7 +264,7 @@ if(Math.abs(A)>1e-9){const Dc=B*B-4*A*C;if(Dc>=0){const sq=Math.sqrt(Dc);rs.push
 for(const r of rs){const y=H/2-r*sc;if(y>0&&y<H)pts.push(y)}
 pts.sort((a,b)=>a-b);
 for(let i=0;i<pts.length-1;i++){const m=(pts[i]+pts[i+1])/2,sy=(H/2-m)/sc;if(A*sy*sy+B*sy+C<0)cx.fillRect(x,pts[i],2,pts[i+1]-pts[i]+.6)}}}
-function ground(){groundFill();const sx=[];
+function ground(){if(!arOn)groundFill();const sx=[];
 cx.strokeStyle='rgba(240,184,102,.55)';cx.lineWidth=1.5;cx.beginPath();let on=0;
 for(let a=0;a<=360;a+=2){const p=proj(a*R,-HDIP*R);if(p){on?cx.lineTo(p[0],p[1]):cx.moveTo(p[0],p[1]);on=1}else on=0}cx.stroke();
 if($('cG').checked){cx.font='bold 15px sans-serif';cx.textAlign='center';
@@ -587,7 +589,7 @@ az0=(Math.atan2(v[0],v[1])/D2R+360)%360;
 alt0=Math.asin(Math.max(-1,Math.min(1,v[2]/Math.hypot(...v))))/D2R;
 const A=az0*D2R,h=alt0*D2R;
 rol=Math.atan2(-rv[0]*Math.sin(h)*Math.sin(A)-rv[1]*Math.sin(h)*Math.cos(A)+rv[2]*Math.cos(h),rv[0]*Math.cos(A)-rv[1]*Math.sin(A))}
-function stop(){on=false;rol=0;clearTimeout(timer);$('cmp').classList.remove('on');
+function stop(){if(arOn&&got)return;on=false;rol=0;clearTimeout(timer);$('cmp').classList.remove('on');
 removeEventListener('deviceorientationabsolute',sense);removeEventListener('deviceorientation',sense)}
 async function start(){
 const E=window.DeviceOrientationEvent;
@@ -597,6 +599,16 @@ on=true;got=false;off=null;v=null;rv=null;$('cmp').classList.add('on');
 addEventListener('deviceorientationabsolute',sense);addEventListener('deviceorientation',sense);
 timer=setTimeout(()=>{if(!got){stop();alert('방향 센서 값이 들어오지 않아요. 휴대폰에서 https 주소로 열어 주세요.')}},2000)}
 $('cmp').onclick=()=>on?stop():start();
+const vid=$('cam');let stream=null,busy=false;
+function arFov(){if(!arOn||!vid.videoWidth)return;const k=Math.max(W/vid.videoWidth,H/vid.videoHeight),f=Math.max(vid.videoWidth,vid.videoHeight)*k/2/Math.tan(33.5*R);fov=fovT=4*Math.atan(H/4/f)/R}
+function arOff(){arOn=false;if(stream)stream.getTracks().forEach(x=>x.stop());stream=null;vid.srcObject=null;vid.hidden=true;$('arb').textContent='📷 카메라';stop();fov=fovT=90}
+vid.onloadedmetadata=vid.onresize=arFov;addEventListener('resize',()=>setTimeout(arFov,300));
+$('arb').onclick=async()=>{if(busy)return;if(arOn){arOff();return}
+if(!navigator.mediaDevices){alert('이 브라우저에서는 카메라를 사용할 수 없어요. https 주소에서 열어 주세요.');return}
+busy=true;const sensor=on?null:start();
+try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});await sensor;
+if(!on){stream.getTracks().forEach(x=>x.stop());stream=null}else{vid.srcObject=stream;vid.hidden=false;arOn=true;$('arb').textContent='📷 끄기';await vid.play();arFov()}}
+catch(x){arOff();alert('카메라를 열지 못했어요. 카메라 권한을 허용했는지 확인해 주세요.')}busy=false};
 let last;(function spin(){if(az0!==last){last=az0;$('cmr').setAttribute('transform','rotate('+(-az0)+')'),$('cmr').querySelectorAll('text').forEach(t=>t.setAttribute('transform',`rotate(${az0} ${t.getAttribute('x')||0} ${t.getAttribute('y')||0})`))}requestAnimationFrame(spin)})();
 render();
 const setT=()=>{const m=$('tm').value.trim().match(/^(\d{1,2}):?(\d\d)(?::?(\d\d))?$/);if(!m||!$('dd').value||m[1]>23||m[2]>59||m[3]>59)return;
