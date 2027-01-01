@@ -95,7 +95,7 @@ html.fopen:not(.hide) #fav{display:block}#fav .f{display:flex;gap:6px;margin-top
 <button id="arb">카메라</button>
 <label>위도<input class="n" id="lat" type="number" step="0.01" value="37.66"></label>
 <label>경도<input class="n" id="lon" type="number" step="0.01" value="126.83"></label>
-<label>높이<input class="n" id="el" type="number" step="1" min="0" value="2">m</label>
+<label style="display:none">높이<input class="n" id="el" type="number" step="1" min="0" value="2">m</label>
 <details id="scope"><summary>망원경 연결 (USB 유선)</summary>
 <div class="r"><select id="pr" aria-label="통신 규약"><option value="lx">OnStep / LX200 호환</option><option value="nx">Celestron NexStar / SynScan</option></select>
 <select id="bd" aria-label="통신 속도"><option>9600</option><option>19200</option><option>57600</option><option>115200</option></select>
@@ -628,5 +628,67 @@ navigator.geolocation.getCurrentPosition(p=>{if(typed)return;
 ()=>say('위치를 가져오지 못했어요. 위도·경도를 직접 입력해 주세요.'),{timeout:15000,maximumAge:600000});
 })();
 </script>
+<style>
+:root{--panel:rgba(14,18,38,.74);--ink:#eef1ff;--dim:#98a2c6;--acc:#a9b8ff}
+.bar,#info,#fav,#lst,#mop,#cal{background:var(--panel)!important;border:1px solid rgba(169,184,255,.18)!important;border-radius:18px!important;box-shadow:0 10px 32px rgba(0,0,0,.45);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4)}
+body{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+input,button,select,summary{border-radius:11px}
+input,button,select{background:rgba(255,255,255,.065);border-color:rgba(169,184,255,.16);transition:background .15s,border-color .15s}
+select option{background:#121830}
+button:hover,button.on{background:rgba(169,184,255,.18)}
+#calb{font-weight:700;background:linear-gradient(135deg,#5563d6,#8a5bc7);border-color:transparent;color:#fff}
+#zm button,#ht,#hbt{border-radius:999px}
+#dd{display:none}
+#cal{position:fixed;z-index:20;left:50%;top:50%;transform:translate(-50%,-50%);width:min(390px,calc(100% - 20px));max-height:calc(100% - 40px);overflow-y:auto;padding:14px;box-sizing:border-box;background:rgba(14,18,38,.95)!important}
+#cal[hidden]{display:none}
+#cal .h{display:flex;justify-content:space-between;align-items:center;gap:6px}
+#cal .g{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-top:10px;text-align:center}
+#cal .g button{padding:3px 0;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:54px;font-size:12px}
+#cal .g button.sel{border-color:#a9b8ff;background:rgba(138,91,199,.4)}
+#cal i{width:5px;height:5px;border-radius:9px;background:#ffd27a}
+#cal .ev{display:block;width:100%;text-align:left;margin-top:5px;font-size:13px}
+#cal small{color:var(--dim);display:block;margin-top:8px}
+</style>
+<div id="cal" hidden role="dialog" aria-label="천문 달력"></div>
+<script>
+(()=>{const $=i=>document.getElementById(i),D=Math.PI/180,sin=x=>Math.sin(x*D),J=j=>new Date((j-2440587.5)*864e5),p2=n=>String(n).padStart(2,'0'),key=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
+function phase(k,q){const T=k/1236.85,E=1-.002516*T,M=2.5534+29.1053567*k,m=201.5643+385.81693528*k,F=160.7108+390.67050284*k;let j=2451550.09766+29.530588861*k+.00015437*T*T;
+if(q%2==0){const c=q?[-.40614,.17302,.01614,.01043,.00734,-.00515,.00209]:[-.4072,.17241,.01608,.01039,.00739,-.00514,.00208];j+=c[0]*sin(m)+c[1]*E*sin(M)+c[2]*sin(2*m)+c[3]*sin(2*F)+c[4]*E*sin(m-M)+c[5]*E*sin(m+M)+c[6]*E*E*sin(2*M)}
+else{j+=-.62801*sin(m)+.17172*E*sin(M)-.01183*E*sin(m+M)+.00862*sin(2*m)+.00804*sin(2*F)+.00454*E*sin(m-M)+.00204*E*E*sin(2*M)-.0018*sin(m-2*F)+(q==1?.00306:-.00306)}return J(j-.0008)}
+const ECL=`2027-02-06T16:00 금환일식
+2027-02-20T23:13 반영월식
+2027-07-18T16:03 반영월식
+2027-08-02T10:07 개기일식
+2027-08-17T07:14 반영월식
+2028-01-12T04:13 부분월식
+2028-01-26T15:08 금환일식
+2028-07-06T18:20 부분월식
+2028-07-22T02:56 개기일식
+2028-12-31T16:52 개기월식
+2029-01-14T17:13 부분일식
+2029-06-12T04:05 부분일식
+2029-06-26T03:22 개기월식
+2029-07-11T15:36 부분일식
+2029-12-05T15:03 부분일식
+2029-12-20T22:42 개기월식
+2030-06-01T06:28 금환일식
+2030-06-15T18:33 부분월식
+2030-11-25T06:50 개기일식
+2030-12-09T22:27 반영월식`.split('\n').map(l=>[new Date(l.slice(0,16)+'Z'),l.slice(17)]);
+function data(y){const ph=[],ev=[],k0=Math.floor((y-2000)*12.3685)-2;
+for(let k=k0;k<k0+17;k++)for(let q=0;q<4;q++){const d=phase(k+q/4,q);ph.push([d,q]);ev.push([d,['삭 (신월)','상현달','보름달','하현달'][q]])}
+const Y=(y-2000)/1000;[['춘분',2451623.80984,365242.37404,.05169,-.00411,-.00057],['하지',2451716.56767,365241.62603,.00325,.00888,-.0003],['추분',2451810.21715,365242.01767,-.11575,.00337,.00078],['동지',2451900.05952,365242.74049,-.06223,-.00823,.00032]].forEach(a=>ev.push([J(a[1]+a[2]*Y+a[3]*Y*Y+a[4]*Y**3+a[5]*Y**4),a[0]]));
+[[1,4,'사분의자리'],[4,22,'거문고자리'],[5,6,'물병자리 에타'],[8,13,'페르세우스자리'],[10,21,'오리온자리'],[11,17,'사자자리'],[12,14,'쌍둥이자리'],[12,22,'작은곰자리']].forEach(([m,d,n])=>ev.push([new Date(y,m-1,d,23),n+' 유성우 극대 무렵']));
+ECL.forEach(e=>ev.push(e.slice()));return{ph,ev:ev.filter(e=>e[0].getFullYear()==y).sort((a,b)=>a[0]-b[0])}}
+function moon(d,ph){let i=ph.findIndex(p=>p[0]>d)-1;if(i<0)return'';const a=ph[i],b=ph[i+1],p=(a[1]+(d-a[0])/(b[0]-a[0]))/4%1,w=p>.5?1-p:p;
+return`<svg width="18" height="18" viewBox="-10 -10 20 20" aria-hidden="true"><circle r="9" fill="#2b3254"/><path transform="scale(${p>.5?-1:1},1)" d="M0-9A9 9 0 0 1 0 9A${9*Math.abs(Math.cos(2*Math.PI*p))} 9 0 0 ${w<.25?0:1} 0-9Z" fill="#f7edc8"/></svg>`}
+const box=$('cal'),btn=document.createElement('button');btn.id='calb';$('dd').after(btn);
+let y,m;
+function go(d){$('dd').value=key(d);$('tm').value=p2(d.getHours())+':'+p2(d.getMinutes())+':00';$('dd').onchange();box.hidden=true}
+function draw(){const{ph,ev}=data(y),first=new Date(y,m,1).getDay(),n=new Date(y,m+1,0).getDate(),list=ev.filter(e=>e[0].getMonth()==m);
+box.innerHTML=`<div class="h"><button data-s="-12" aria-label="이전 해">«</button><button data-s="-1" aria-label="이전 달">‹</button><b>${y}년 ${m+1}월</b><button data-s="1" aria-label="다음 달">›</button><button data-s="12" aria-label="다음 해">»</button><button data-x aria-label="닫기">✕</button></div><div class="g">${[...'일월화수목금토'].map(x=>'<span>'+x+'</span>').join('')}${'<span></span>'.repeat(first)}${Array.from({length:n},(_,i)=>{const d=new Date(y,m,i+1,21),k=key(d);return`<button data-d="${i+1}" class="${k==$('dd').value?'sel':''}">${i+1}${moon(d,ph)}${list.some(e=>key(e[0])==k&&!/삭|상현|하현/.test(e[1]))?'<i></i>':''}</button>`}).join('')}</div>${list.map(e=>`<button class="ev" data-t="${+e[0]}">${m+1}/${e[0].getDate()} ${p2(e[0].getHours())}:${p2(e[0].getMinutes())} · ${e[1]}</button>`).join('')}<small>달 모양은 밤 9시 기준이에요. 일·월식은 2027–2030년만 담았고, 한국에서 안 보일 수도 있어요. 유성우 날짜는 하루 정도 다를 수 있어요.</small>`}
+box.onclick=e=>{const b=e.target.closest('button');if(!b)return;const q=b.dataset;if('x'in q)box.hidden=true;else if(q.s){const d=new Date(y,m+ +q.s,1);y=d.getFullYear();m=d.getMonth();draw()}else if(q.d){const h=($('tm').value||'21:00').split(':');go(new Date(y,m,+q.d,+h[0],+h[1]))}else if(q.t)go(new Date(+q.t))};
+btn.onclick=()=>{if(!box.hidden){box.hidden=true;return}const d=new Date(($('dd').value||key(new Date()))+'T12:00');y=d.getFullYear();m=d.getMonth();draw();box.hidden=false};
+const label=()=>{const v=$('dd').value;if(v)btn.textContent=v.replace(/-/g,'.')+' 달력'};label();setInterval(label,500)})();
+</script>
 </body></html>
-h
