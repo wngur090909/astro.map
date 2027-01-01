@@ -369,11 +369,11 @@ function loadDso(rows){const h=rows[0].map(s=>s.trim()),c=k=>h.findIndex(x=>x.st
 for(let r=1;r<rows.length;r++){const w=rows[r],ty=TK[w[iT]],ra=parseFloat(w[iR]),de=parseFloat(w[iD]);if(!ty||isNaN(ra+de))continue;const mg=parseFloat(w[iM]),sz=parseFloat(w[iS]),id=w[iI],nm=w[iN]||'',ms=/^M\d+$/.test(nm);L.push([ra*k,de,isNaN(mg)?99:mg,ty,ms?nm:id,(!ms&&nm&&nm!=id)?nm:'',isNaN(sz)?2:sz])}
 addVec(L);D.d=L;return L.length}
 function reindex(){LD=null;lkey=''}
-async function loadFiles(fl){const st=$('ldst');let ns=0,nd=0,bad='';
+async function loadFiles(fl){const st=$('ldst');let ns=0,nd=0,ne=0,bad='';
 for(const f of fl){st.textContent=f.name+' 읽는 중…';await sl(40);
-try{const rows=parseCSV(await f.text());if(rows.length<2){bad=f.name+': 내용이 비어 있습니다.';continue}const h=rows[0].join(',');
-if(/catalog_id/.test(h))nd=loadDso(rows);else if(/spectral|constellation/.test(h))ns=loadStars(rows);else bad=f.name+': 형식을 알 수 없습니다.'}catch(e){st.textContent='불러오기 실패: '+e.message;return}}
-reindex();st.textContent=(ns||nd?`불러옴${ns?' · 별 '+ns.toLocaleString():''}${nd?' · 딥스카이 '+nd.toLocaleString():''}`:'')+(bad?' '+bad:'')}
+try{const ab=await f.arrayBuffer();let tx=new TextDecoder().decode(ab);if(tx.includes('\uFFFD'))tx=new TextDecoder('euc-kr').decode(ab);const rows=parseCSV(tx);if(rows.length<2){bad=f.name+': 내용이 비어 있습니다.';continue}const h=rows[0].join(',');
+if(/이벤트/.test(h)){const n=window.loadEvents(rows);if(n)ne+=n;else bad=f.name+': 읽을 수 있는 이벤트가 없습니다. 날짜 열을 확인하세요.'}else if(/catalog_id/.test(h))nd=loadDso(rows);else if(/spectral|constellation/.test(h))ns=loadStars(rows);else bad=f.name+': 형식을 알 수 없습니다.'}catch(e){st.textContent='불러오기 실패: '+e.message;return}}
+reindex();st.textContent=(ns||nd?`불러옴${ns?' · 별 '+ns.toLocaleString():''}${nd?' · 딥스카이 '+nd.toLocaleString():''}`:'')+(ne?' 천문 이벤트 '+ne+'건을 달력에 넣었습니다.':'')+(bad?' '+bad:'')}
 $('ld').onclick=()=>$('fi').click();$('fi').onchange=e=>{loadFiles([...e.target.files]);e.target.value=''};
 addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();loadFiles([...e.dataTransfer.files])});
 $('ldst').textContent='stars.csv와 deepsky.csv를 불러오면 전체 천체가 표시됩니다.';
@@ -639,6 +639,10 @@ button:hover,button.on{background:rgba(169,184,255,.18)}
 #calb{font-weight:700;background:linear-gradient(135deg,#5563d6,#8a5bc7);border-color:transparent;color:#fff}
 #zm button,#ht,#hbt{border-radius:999px}
 #dd{display:none}
+input[type=checkbox]{-webkit-appearance:none;appearance:none;width:22px;height:22px;min-height:0;flex:none;margin:0 5px 0 0;padding:0;vertical-align:middle;border:0;border-radius:50%;background:#4a5580;display:inline-grid;place-content:center;cursor:pointer}
+input[type=checkbox]:checked{background:#6c7cf0}
+input[type=checkbox]:checked::after{content:"";width:5px;height:10px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:translateY(-1px) rotate(45deg)}
+input[type=checkbox]:focus-visible{outline:2px solid #fff;outline-offset:2px}
 #cal{position:fixed;z-index:20;left:50%;top:50%;transform:translate(-50%,-50%);width:min(390px,calc(100% - 20px));max-height:calc(100% - 40px);overflow-y:auto;padding:14px;box-sizing:border-box;background:rgba(14,18,38,.95)!important}
 #cal[hidden]{display:none}
 #cal .h{display:flex;justify-content:space-between;align-items:center;gap:6px}
@@ -647,6 +651,9 @@ button:hover,button.on{background:rgba(169,184,255,.18)}
 #cal .g button.sel{border-color:#a9b8ff;background:rgba(138,91,199,.4)}
 #cal i{width:5px;height:5px;border-radius:9px;background:#ffd27a}
 #cal .ev{display:block;width:100%;text-align:left;margin-top:5px;font-size:13px}
+#cal .ds{display:flex;gap:2px;height:5px}#cal h4{margin:12px 0 2px;font-size:13px}
+#cal details.ev{border-left:3px solid;background:rgba(255,255,255,.05);border-radius:8px;padding:7px 10px}#cal .ev summary{cursor:pointer;list-style:none}#cal .ev summary span,#cal .ev p span{display:block;color:var(--dim);font-size:12px}#cal .ev p{margin:6px 0}
+#cal .f2{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
 #cal small{color:var(--dim);display:block;margin-top:8px}
 </style>
 <div id="cal" hidden role="dialog" aria-label="천문 달력"></div>
@@ -655,40 +662,38 @@ button:hover,button.on{background:rgba(169,184,255,.18)}
 function phase(k,q){const T=k/1236.85,E=1-.002516*T,M=2.5534+29.1053567*k,m=201.5643+385.81693528*k,F=160.7108+390.67050284*k;let j=2451550.09766+29.530588861*k+.00015437*T*T;
 if(q%2==0){const c=q?[-.40614,.17302,.01614,.01043,.00734,-.00515,.00209]:[-.4072,.17241,.01608,.01039,.00739,-.00514,.00208];j+=c[0]*sin(m)+c[1]*E*sin(M)+c[2]*sin(2*m)+c[3]*sin(2*F)+c[4]*E*sin(m-M)+c[5]*E*sin(m+M)+c[6]*E*E*sin(2*M)}
 else{j+=-.62801*sin(m)+.17172*E*sin(M)-.01183*E*sin(m+M)+.00862*sin(2*m)+.00804*sin(2*F)+.00454*E*sin(m-M)+.00204*E*E*sin(2*M)-.0018*sin(m-2*F)+(q==1?.00306:-.00306)}return J(j-.0008)}
-const ECL=`2027-02-06T16:00 금환일식
-2027-02-20T23:13 반영월식
-2027-07-18T16:03 반영월식
-2027-08-02T10:07 개기일식
-2027-08-17T07:14 반영월식
-2028-01-12T04:13 부분월식
-2028-01-26T15:08 금환일식
-2028-07-06T18:20 부분월식
-2028-07-22T02:56 개기일식
-2028-12-31T16:52 개기월식
-2029-01-14T17:13 부분일식
-2029-06-12T04:05 부분일식
-2029-06-26T03:22 개기월식
-2029-07-11T15:36 부분일식
-2029-12-05T15:03 부분일식
-2029-12-20T22:42 개기월식
-2030-06-01T06:28 금환일식
-2030-06-15T18:33 부분월식
-2030-11-25T06:50 개기일식
-2030-12-09T22:27 반영월식`.split('\n').map(l=>[new Date(l.slice(0,16)+'Z'),l.slice(17)]);
+const BASE="날짜(UTC),시각(UTC),한국시간(KST),이벤트,종류,볼 수 있는 지역,한국 관측,비고\n2027-01-03,,,금성 서방최대이각,행성,전 세계 (해 뜨기 전 동쪽),가능,태양에서 약 47도\n2027-01-04,03:25,2027-01-04 12:25,사분의자리 유성우 극대,유성우,주로 북반구,가능 (1월 4일 새벽),\"이상적 조건 시간당 약 80개, 달빛 적음\"\n2027-01-22,,,올해 가장 큰 보름달,달,전 세계,가능,\n2027-02-03,,,수성 최대이각(저녁),행성,전 세계 (해 진 뒤 서쪽),가능,\n2027-02-06,16:00,2027-02-07 01:00,금환일식,일식,금환: 칠레·아르헨티나·우루과이·브라질·서아프리카 / 부분: 남미·아프리카·남극 일대,불가,태양 관측용 필터 필수\n2027-02-11,,,목성 충,행성,전 세계 (밤새),가능,\n2027-02-19,,,화성 충,행성,전 세계 (밤새),가능,한국 날짜는 2월 20일\n2027-02-20,23:13,2027-02-21 08:13,반영월식,월식,아메리카·유럽·아프리카·아시아 일부,\"일부만 (2월 21일 새벽, 최대식 전에 달이 짐)\",\n2027-03-19,,,달의 목성 엄폐,엄폐,호주 동부·뉴질랜드·남서태평양 일부,엄폐는 불가,\n2027-04-23,01:40,2027-04-23 10:40,거문고자리 유성우 극대,유성우,주로 북반구,가능 (새벽),\"시간당 약 18개, 달빛 강함\"\n2027-05-06,15:12,2027-05-07 00:12,물병자리 에타 유성우 극대,유성우,남반구·열대 지역에 유리,가능 (5월 7일 새벽),\"시간당 약 50개, 달빛 없음\"\n2027-05-07,,,금성-토성 근접,행성,남반구에서 유리 (해 뜨기 전 동쪽),조건 나쁠 수 있음,\"약 0.6도, 지역에 따라 5월 8일\"\n2027-05-28,,,수성 최대이각(저녁),행성,전 세계 (해 진 뒤 서쪽),가능,\n2027-06-19,,,2042년까지 가장 남쪽에 뜨는 보름달,달,전 세계,가능 (낮게 뜸),\n2027-07-18,16:03,2027-07-19 01:03,반영월식(아주 약함),월식,동아프리카·아시아·호주·태평양,맨눈 식별 불가,\n2027-07-19,,,올해 가장 작은 보름달,달,전 세계,가능,\n2027-07-30,18:30,2027-07-31 03:30,물병자리 델타 남쪽 유성우 극대,유성우,남반구에 유리,가능,시간당 약 25개\n2027-08-02,10:07,2027-08-02 19:07,개기일식,일식,개기: 스페인 남부·모로코·알제리·튀니지·리비아·이집트·사우디·예멘·소말리아 / 부분: 유럽·아프리카·중동,불가,\"이집트에서 최대 6분 23초, 태양 관측용 필터 필수\"\n2027-08-07,07:10,2027-08-07 16:10,소행성 1999 AN10 근접 통과,소행성,지역별 성도 확인 필요,확인 필요,\"쌍안경 필요, 8월 6~7일 밤(아메리카)\"\n2027-08-13,08:12,2027-08-13 17:12,페르세우스자리 유성우 극대,유성우,주로 북반구,가능 (8월 13일 새벽 전후),\"시간당 약 100개, 밝은 달\"\n2027-08-17,07:14,2027-08-17 16:14,반영월식,월식,아메리카·태평양 일대,불가 (낮 시간),\n2027-10-18,,,토성 충,행성,전 세계 (밤새),가능,\n2027-10-22,00:36,2027-10-22 09:36,오리온자리 유성우 극대,유성우,남북반구,가능 (새벽),\"시간당 약 20개, 달빛 있음\"\n2027-11-18,05:58,2027-11-18 14:58,사자자리 유성우 극대,유성우,남북반구,가능 (새벽),\"시간당 약 15개, 달빛 강함\"\n2027-11-25,,,금성-화성 초근접,행성,남쪽 위도에 유리 (해 진 뒤 서쪽),조건 확인 필요,\"11월 24~25일, 약 19분각\"\n2027-12-14,19:54,2027-12-15 04:54,쌍둥이자리 유성우 극대,유성우,남북반구,가능,\"시간당 약 150개, 보름달 영향\"\n2027-12-23,04:20,2027-12-23 13:20,작은곰자리 유성우 극대,유성우,북반구,가능 (새벽),시간당 약 10개\n2027-12-30,,,초승달과 금성 근접,달·행성,전 세계 (해 진 뒤 서쪽),가능,12월 30~31일\n";
+const KEY='astroEvents',COL={'유성우':'#7fe0b0','일식':'#ff8a6b','월식':'#ff6f9c','행성':'#ffd27a','달':'#f7edc8','달·행성':'#f7edc8','엄폐':'#c9a0ff','소행성':'#b8b0a0'},col=t=>COL[t]||'#8fd3ff';
+const esc=v=>String(v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function toEvents(rows){const h=rows[0].map(x=>x.trim()),c=n=>h.findIndex(x=>x.startsWith(n)),iD=c('날짜'),iT=c('시각'),iK=c('한국시간'),iN=c('이벤트'),iC=c('종류'),iR=c('볼 수'),iV=c('한국 관측'),iB=c('비고'),out=[];
+for(const r of rows.slice(1)){const g=i=>i<0?'':(r[i]||'').trim(),num=v=>(v.match(/\d+/g)||[]).map(Number),n=g(iN),dd=num(g(iD)),tm=num(g(iT)),kt=num(g(iK));if(!n)continue;let d,timed=false;
+if(kt.length>=5){d=Date.UTC(kt[0],kt[1]-1,kt[2],kt[3]-9,kt[4]);timed=true}else if(dd.length>=3&&tm.length>=2){d=Date.UTC(dd[0],dd[1]-1,dd[2],tm[0],tm[1]);timed=true}else if(dd.length>=3){const k=g(iB).match(/한국 날짜는 (\d+)월 (\d+)일/);d=+new Date(dd[0],k?k[1]-1:dd[1]-1,k?+k[2]:dd[2],21)}else continue;
+out.push({d,timed,n,c:g(iC),r:g(iR),v:g(iV),b:g(iB)})}return out}
+const ek=e=>key(new Date(e.d))+'|'+e.n;
+let mine=[];try{mine=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}
+const base=toEvents(parseCSV(BASE));
+const all=()=>[...new Map([...base,...mine].map(e=>[ek(e),e])).values()];
+window.loadEvents=rows=>{const add=toEvents(rows);if(!add.length)return 0;mine=[...new Map([...mine,...add].map(e=>[ek(e),e])).values()];try{localStorage.setItem(KEY,JSON.stringify(mine))}catch(e){}
+const f=new Date(Math.min(...add.map(e=>e.d)));y=f.getFullYear();m=f.getMonth();sel=0;draw();box.hidden=false;return add.length};
 function data(y){const ph=[],ev=[],k0=Math.floor((y-2000)*12.3685)-2;
 for(let k=k0;k<k0+17;k++)for(let q=0;q<4;q++){const d=phase(k+q/4,q);ph.push([d,q]);ev.push([d,['삭 (신월)','상현달','보름달','하현달'][q]])}
 const Y=(y-2000)/1000;[['춘분',2451623.80984,365242.37404,.05169,-.00411,-.00057],['하지',2451716.56767,365241.62603,.00325,.00888,-.0003],['추분',2451810.21715,365242.01767,-.11575,.00337,.00078],['동지',2451900.05952,365242.74049,-.06223,-.00823,.00032]].forEach(a=>ev.push([J(a[1]+a[2]*Y+a[3]*Y*Y+a[4]*Y**3+a[5]*Y**4),a[0]]));
-[[1,4,'사분의자리'],[4,22,'거문고자리'],[5,6,'물병자리 에타'],[8,13,'페르세우스자리'],[10,21,'오리온자리'],[11,17,'사자자리'],[12,14,'쌍둥이자리'],[12,22,'작은곰자리']].forEach(([m,d,n])=>ev.push([new Date(y,m-1,d,23),n+' 유성우 극대 무렵']));
-ECL.forEach(e=>ev.push(e.slice()));return{ph,ev:ev.filter(e=>e[0].getFullYear()==y).sort((a,b)=>a[0]-b[0])}}
+const own=all().filter(e=>new Date(e.d).getFullYear()==y),list=ev.map(e=>({d:+e[0],timed:true,n:e[1],c:/삭|보름|상현|하현/.test(e[1])?'달 모양':'절기'})).concat(own);
+return{ph,has:own.length>0,ev:list.filter(e=>new Date(e.d).getFullYear()==y).sort((a,b)=>a.d-b.d)}}
 function moon(d,ph){let i=ph.findIndex(p=>p[0]>d)-1;if(i<0)return'';const a=ph[i],b=ph[i+1],p=(a[1]+(d-a[0])/(b[0]-a[0]))/4%1,w=p>.5?1-p:p;
 return`<svg width="18" height="18" viewBox="-10 -10 20 20" aria-hidden="true"><circle r="9" fill="#2b3254"/><path transform="scale(${p>.5?-1:1},1)" d="M0-9A9 9 0 0 1 0 9A${9*Math.abs(Math.cos(2*Math.PI*p))} 9 0 0 ${w<.25?0:1} 0-9Z" fill="#f7edc8"/></svg>`}
 const box=$('cal'),btn=document.createElement('button');btn.id='calb';$('dd').after(btn);
-let y,m;
+let y,m,sel=0,cur=[];
 function go(d){$('dd').value=key(d);$('tm').value=p2(d.getHours())+':'+p2(d.getMinutes())+':00';$('dd').onchange();box.hidden=true}
-function draw(){const{ph,ev}=data(y),first=new Date(y,m,1).getDay(),n=new Date(y,m+1,0).getDate(),list=ev.filter(e=>e[0].getMonth()==m);
-box.innerHTML=`<div class="h"><button data-s="-12" aria-label="이전 해">«</button><button data-s="-1" aria-label="이전 달">‹</button><b>${y}년 ${m+1}월</b><button data-s="1" aria-label="다음 달">›</button><button data-s="12" aria-label="다음 해">»</button><button data-x aria-label="닫기">✕</button></div><div class="g">${[...'일월화수목금토'].map(x=>'<span>'+x+'</span>').join('')}${'<span></span>'.repeat(first)}${Array.from({length:n},(_,i)=>{const d=new Date(y,m,i+1,21),k=key(d);return`<button data-d="${i+1}" class="${k==$('dd').value?'sel':''}">${i+1}${moon(d,ph)}${list.some(e=>key(e[0])==k&&!/삭|상현|하현/.test(e[1]))?'<i></i>':''}</button>`}).join('')}</div>${list.map(e=>`<button class="ev" data-t="${+e[0]}">${m+1}/${e[0].getDate()} ${p2(e[0].getHours())}:${p2(e[0].getMinutes())} · ${e[1]}</button>`).join('')}<small>달 모양은 밤 9시 기준이에요. 일·월식은 2027–2030년만 담았고, 한국에서 안 보일 수도 있어요. 유성우 날짜는 하루 정도 다를 수 있어요.</small>`}
-box.onclick=e=>{const b=e.target.closest('button');if(!b)return;const q=b.dataset;if('x'in q)box.hidden=true;else if(q.s){const d=new Date(y,m+ +q.s,1);y=d.getFullYear();m=d.getMonth();draw()}else if(q.d){const h=($('tm').value||'21:00').split(':');go(new Date(y,m,+q.d,+h[0],+h[1]))}else if(q.t)go(new Date(+q.t))};
-btn.onclick=()=>{if(!box.hidden){box.hidden=true;return}const d=new Date(($('dd').value||key(new Date()))+'T12:00');y=d.getFullYear();m=d.getMonth();draw();box.hidden=false};
+function draw(){if(y==null){const t=new Date();y=t.getFullYear();m=t.getMonth()}const{ph,ev,has}=data(y),first=new Date(y,m,1).getDay(),n=new Date(y,m+1,0).getDate(),mon=ev.filter(e=>new Date(e.d).getMonth()==m),day=e=>new Date(e.d).getDate(),main=e=>e.c!='달 모양';
+cur=mon.filter(e=>sel?day(e)==sel:main(e));
+const cells=Array.from({length:n},(_,i)=>{const d=new Date(y,m,i+1,21),dots=mon.filter(e=>day(e)==i+1&&main(e)).slice(0,3).map(e=>`<i style="background:${col(e.c)}"></i>`).join('');return`<button data-d="${i+1}" class="${sel==i+1?'sel':''}" aria-label="${m+1}월 ${i+1}일">${i+1}${moon(d,ph)}<span class="ds">${dots}</span></button>`}).join('');
+const items=cur.map((e,i)=>{const d=new Date(e.d),info=[['볼 수 있는 곳',e.r],['한국 관측',e.v],['비고',e.b]].filter(x=>x[1]).map(x=>`<p><span>${x[0]}</span> ${esc(x[1])}</p>`).join('');return`<details class="ev" style="border-left-color:${col(e.c)}"><summary><b>${esc(e.n)}</b><span>${m+1}/${d.getDate()}${e.timed?' '+p2(d.getHours())+':'+p2(d.getMinutes()):''}${e.c?', '+esc(e.c):''}${/^불가/.test(e.v||'')?', 한국에서 안 보임':''}</span></summary>${info}<button data-go="${i}">이 날의 하늘 보기</button></details>`}).join('');
+box.innerHTML=`<div class="h"><button data-s="-12" aria-label="이전 해">«</button><button data-s="-1" aria-label="이전 달">‹</button><b>${y}년 ${m+1}월</b><button data-s="1" aria-label="다음 달">›</button><button data-s="12" aria-label="다음 해">»</button><button data-x aria-label="닫기">✕</button></div><div class="g">${[...'일월화수목금토'].map(x=>'<span>'+x+'</span>').join('')}${'<span></span>'.repeat(first)}${cells}</div><h4>${sel?`${m+1}월 ${sel}일`:'이달의 천문 이벤트'}</h4>${items||'<small>등록된 이벤트가 없습니다.</small>'}<div class="f2"><button data-up>이벤트 CSV 넣기</button>${mine.length?'<button data-clr>넣은 이벤트 지우기</button>':''}</div><small>${has?'':'이 해의 일·월식, 유성우 정보가 없습니다. CSV를 넣으면 표시됩니다. '}시각은 이 기기의 시간대 기준이고, 시각이 없는 이벤트는 날짜만 표시합니다.</small>`}
+box.onclick=e=>{const b=e.target.closest('button');if(!b)return;const q=b.dataset;
+if('x'in q)box.hidden=true;else if('up'in q)$('fi').click();else if('clr'in q){if(b.dataset.ok){mine=[];try{localStorage.removeItem(KEY)}catch(e){}draw()}else{b.dataset.ok=1;b.textContent='한 번 더 누르면 지웁니다'}}
+else if(q.s){const d=new Date(y,m+ +q.s,1);y=d.getFullYear();m=d.getMonth();sel=0;draw()}else if(q.d){sel=sel==+q.d?0:+q.d;draw()}else if(q.go){const v=cur[+q.go],d=new Date(v.d);if(!v.timed)d.setHours(21,0);go(d)}};
+btn.onclick=()=>{if(!box.hidden){box.hidden=true;return}const d=new Date(($('dd').value||key(new Date()))+'T12:00');y=d.getFullYear();m=d.getMonth();sel=0;draw();box.hidden=false};
 const label=()=>{const v=$('dd').value;if(v)btn.textContent=v.replace(/-/g,'.')+' 달력'};label();setInterval(label,500)})();
 </script>
 </body></html>
